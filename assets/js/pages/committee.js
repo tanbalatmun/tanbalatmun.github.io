@@ -31,13 +31,14 @@
     document.title = `${cm.code} — ${content.conference.name}'${String(content.conference.year).slice(-2)}`;
 
     const bg = TM.bgStyle(cm.bgUrl);
+    const poster = TM.posterFor(cm.id, cm.posterUrl);
     root.innerHTML = `
       ${bg ? `<div class="cbg" aria-hidden="true"${bg}></div>` : ""}
       <section class="chero${bg ? " chero--photo" : ""}">
         <div class="wrap">
           <a class="chero__back" href="committees.html">← ${t("committee.back")}</a>
-          <div class="chero__grid">
-            <div class="chero__badge reveal">${esc(cm.code)}</div>
+          <div class="chero__grid${poster ? " chero__grid--poster" : ""}">
+            ${poster ? TM.posterHTML(poster, cm.code + " poster", "poster--hero reveal") : `<div class="chero__badge reveal">${esc(cm.code)}</div>`}
             <div class="reveal reveal-d1">
               <span class="eyebrow">${t("committees.eyebrow")}</span>
               <h1>${esc(cm.code)}</h1>

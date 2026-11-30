@@ -125,6 +125,19 @@
 
     renderSponsors(content);
 
+    const mainPoster = TM.posterFor("main", c.posterUrl);
+    document.getElementById("poster-section").hidden = !mainPoster;
+    if (mainPoster) {
+      document.getElementById("homePoster").innerHTML = `
+        ${TM.posterHTML(mainPoster, c.name + " poster", "reveal")}
+        <div class="reveal reveal-d1">
+          <span class="eyebrow">${t("home.poster.eyebrow")}</span>
+          <h2>${pick(c.dateLabel)}</h2>
+          <p class="lead">${t("home.poster.lead")}</p>
+          <ul class="hposter__list">${content.committees.map((cm) => `<li><a href="${esc(TM.committeeUrl(cm))}"><b>${esc(cm.code)}</b><span>${pick(cm.agenda)}</span></a></li>`).join("")}</ul>
+        </div>`;
+    }
+
     document.getElementById("cta").innerHTML = `
       <div class="cta">
         <h2>${t("home.cta.title")}</h2>

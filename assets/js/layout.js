@@ -283,4 +283,37 @@
     });
     document.body.classList.add("is-ready");
   };
+
+  // ---- posters ----
+  // Posters ship with the site. A link set in /admin replaces one; "none" hides it.
+  const POSTERS = { main: "assets/img/posters/main.jpg", unodc: "assets/img/posters/unodc.jpg", unoosa: "assets/img/posters/unoosa.jpg", hcc: "assets/img/posters/hcc.jpg" };
+  TM.posterFor = function (id, url) {
+    if (/^none$/i.test(String(url || "").trim())) return "";
+    return TM.safeUrl(url) || (Object.hasOwn(POSTERS, id) ? POSTERS[id] : "");
+  };
+  // a poster that fails to load is removed instead of leaving an empty frame
+  document.addEventListener("error", (e) => {
+    if (e.target.tagName === "IMG" && e.target.closest(".poster, .ctile__poster")) e.target.closest(".poster, .ctile__poster").remove();
+  }, true);
+
+  TM.posterHTML = function (u, label, cls) {
+    if (!u) return "";
+    return `<a class="poster ${cls || ""}" href="${TM.esc(u)}" target="_blank" rel="noopener" data-poster title="Click to enlarge">
+      <img src="${TM.esc(u)}" alt="${TM.esc(label)}"></a>`;
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-poster]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !window.HTMLDialogElement) return;
+    e.preventDefault();
+    const d = document.createElement("dialog");
+    d.className = "poster-view";
+    const img = a.querySelector("img").cloneNode();
+    const x = document.createElement("button");
+    x.type = "button"; x.className = "poster-view__close"; x.setAttribute("aria-label", "Close poster"); x.textContent = "\u2715";
+    d.append(x, img);
+    d.addEventListener("click", () => d.close());
+    d.addEventListener("close", () => d.remove());
+    document.body.append(d);
+    d.showModal();
+  });
 })();

@@ -48,6 +48,8 @@
       "home.facts.edition": "Edition",
       "home.letter.eyebrow": "Welcome letter",
       "home.letter.title": "A word from the Secretariat",
+      "home.poster.eyebrow": "The official poster",
+      "home.poster.lead": "Three committees, one conference. See you there.",
       "home.committees.eyebrow": "Committees",
       "home.committees.title": "Choose your chamber",
       "home.committees.all": "See all committees",

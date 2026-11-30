@@ -48,6 +48,29 @@
   // CSS url() value; quotes/backslashes/newlines are percent-encoded so a link can't break out.
   const cssUrl = (u) => `url("${String(u).trim().replace(/["\\\n\r]/g, (ch) => encodeURIComponent(ch))}")`;
   const expList = (a) => (Array.isArray(a.experience) ? a.experience : []);
+  // Scale an image down to fit maxW x maxH and save it as JPEG. Keeps the original if that isn't smaller.
+  async function shrinkImage(file, maxW, maxH) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode().catch(() => { throw new Error("this file could not be read as an image"); });
+      const k = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; // JPEG has no transparency
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.86));
+      if (!blob || blob.size >= file.size) return file;
+      return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
   const countWords = (s) => (String(s || "").trim().match(/\S+/g) || []).length;
 
   let content = null;     // last saved content
@@ -397,6 +420,19 @@
         ${bi("conference.dateLabel", "Date as shown on the site")}
         ${bi("conference.venue", "Venue")}
         ${bi("conference.tagline", "Tagline (above the logo)")}
+            <div class="ebg ebg--poster">
+              <div class="ebg__preview" data-poster-preview="main"${
+                /^https?:\/\//i.test(draft.conference.posterUrl || "") ? ` style="background-image:${esc(cssUrl(draft.conference.posterUrl))}"` : ""
+              }><span>${draft.conference.posterUrl ? (/^none$/i.test(draft.conference.posterUrl) ? "Hidden" : "") : "Built-in poster"}</span></div>
+              <div class="guide">
+                ${text(`conference.posterUrl`, "Main poster (home page)", { placeholder: "Empty = built-in poster. Type none to hide it.", wide: true })}
+                <label class="btn btn--ghost btn--sm upload${TM.data.live ? "" : " is-disabled"}" title="${
+                  TM.data.live ? "Upload a poster. It is made smaller automatically." : "Uploading needs the live database. Paste a link instead."
+                }">
+                  Upload poster<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-poster="main" ${TM.data.live ? "" : "disabled"} hidden>
+                </label>
+              </div>
+            </div>
         <div class="eswitch">${check("conference.applicationsOpen", "Applications are open (show the application form)")}</div>`
       )
     );
@@ -453,6 +489,19 @@
                   TM.data.live ? "Upload a background image" : "Uploading needs the live database. Paste a link instead."
                 }">
                   Upload image<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-bg="${i}" ${TM.data.live ? "" : "disabled"} hidden>
+                </label>
+              </div>
+            </div>
+            <div class="ebg ebg--poster">
+              <div class="ebg__preview" data-poster-preview="${i}"${
+                /^https?:\/\//i.test(c.posterUrl || "") ? ` style="background-image:${esc(cssUrl(c.posterUrl))}"` : ""
+              }><span>${c.posterUrl ? (/^none$/i.test(c.posterUrl) ? "Hidden" : "") : "Built-in poster"}</span></div>
+              <div class="guide">
+                ${text(`committees.${i}.posterUrl`, "Poster (afiş)", { placeholder: "Empty = built-in poster. Type none to hide it.", wide: true })}
+                <label class="btn btn--ghost btn--sm upload${TM.data.live ? "" : " is-disabled"}" title="${
+                  TM.data.live ? "Upload a poster. It is made smaller automatically." : "Uploading needs the live database. Paste a link instead."
+                }">
+                  Upload poster<input type="file" accept="image/png,image/jpeg,image/webp" data-upload-poster="${i}" ${TM.data.live ? "" : "disabled"} hidden>
                 </label>
               </div>
             </div>
@@ -641,6 +690,15 @@
     }
     if (/^team\.\d+\.group$/.test(path)) { renderEditor(); return; }
     // live background preview while typing a link
+    const posterMatch = path.match(/^(?:conference|committees\.(\d+))\.posterUrl$/);
+    if (posterMatch) {
+      const box = $(`[data-poster-preview="${posterMatch[1] === undefined ? "main" : posterMatch[1]}"]`);
+      const v = e.target.value.trim();
+      const ok = /^https?:\/\//i.test(v);
+      box.style.backgroundImage = ok ? cssUrl(v) : "";
+      box.querySelector("span").textContent = ok ? "" : /^none$/i.test(v) ? "Hidden" : "Built-in poster";
+      return;
+    }
     const bgMatch = path.match(/^committees\.(\d+)\.bgUrl$/);
     if (bgMatch) {
       const box = $(`[data-bg-preview="${bgMatch[1]}"]`);
@@ -659,6 +717,23 @@
   });
 
   $("#editor").addEventListener("change", async (e) => {
+    const psi = e.target.dataset.uploadPoster;
+    if (psi !== undefined && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.size > 25 * 1024 * 1024) return toast("Poster is larger than 25 MB", "error");
+      const target = psi === "main" ? draft.conference : draft.committees[psi];
+      toast("Preparing " + file.name + "...");
+      try {
+        const small = await shrinkImage(file, 1600, 2200);
+        target.posterUrl = await TM.data.uploadFile("sponsor-logos", small, "poster-" + (psi === "main" ? "main" : target.code || "committee"));
+        markDirty(true);
+        renderEditor();
+        toast(`Uploaded (${Math.max(1, Math.round(small.size / 1024))} KB). Press Save to publish`, "success");
+      } catch (err) {
+        toast("Upload failed: " + (err.message || err), "error");
+      }
+      return;
+    }
     const bgi = e.target.dataset.uploadBg;
     if (bgi !== undefined && e.target.files[0]) {
       const file = e.target.files[0];
