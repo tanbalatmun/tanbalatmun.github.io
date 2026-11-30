@@ -31,6 +31,7 @@
     document.title = `${cm.code} — ${content.conference.name}'${String(content.conference.year).slice(-2)}`;
 
     const bg = TM.bgStyle(cm.bgUrl);
+    const poster = TM.safeUrl(cm.posterUrl);
     root.innerHTML = `
       ${bg ? `<div class="cbg" aria-hidden="true"${bg}></div>` : ""}
       <section class="chero${bg ? " chero--photo" : ""}">
@@ -55,6 +56,16 @@
               <p>${pick(cm.agenda)}</p>
             </div>
             <div class="reveal">${TM.paragraphs(i18n.pick(cm.description))}</div>
+            ${
+              poster
+                ? `<figure class="poster reveal">
+                    <a class="poster__link" id="posterLink" href="${esc(poster)}" target="_blank" rel="noopener">
+                      <img src="${esc(poster)}" alt="${esc(cm.code)} — ${t("committee.poster")}" loading="lazy">
+                    </a>
+                    <figcaption>${t("committee.posterOpen")}</figcaption>
+                  </figure>`
+                : ""
+            }
             ${
               chairs.length
                 ? `<div class="reveal">
@@ -102,7 +113,29 @@
               </div>
             </section>`
           : ""
+      }
+      ${
+        poster
+          ? `<dialog class="poster-view" id="posterView" aria-label="${esc(cm.code)} — ${t("committee.poster")}">
+              <button type="button" class="poster-view__close" aria-label="${t("committee.posterClose")}">✕</button>
+              <img src="${esc(poster)}" alt="${esc(cm.code)} — ${t("committee.poster")}" loading="lazy">
+            </dialog>`
+          : ""
       }`;
+
+    // Poster opens large on the page; without <dialog> support the link opens it in a new tab.
+    const view = document.getElementById("posterView");
+    if (view && view.showModal) {
+      document.getElementById("posterLink").addEventListener("click", (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        view.showModal();
+      });
+      view.addEventListener("click", () => view.close());
+      const fig = root.querySelector(".poster");
+      // a broken link hides the poster instead of showing an empty frame
+      fig.querySelector("img").addEventListener("error", () => fig.remove());
+    }
   }
 
   TM.boot(render);
