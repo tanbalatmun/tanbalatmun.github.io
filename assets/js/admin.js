@@ -423,9 +423,9 @@
             <div class="ebg ebg--poster">
               <div class="ebg__preview" data-poster-preview="main"${
                 /^https?:\/\//i.test(draft.conference.posterUrl || "") ? ` style="background-image:${esc(cssUrl(draft.conference.posterUrl))}"` : ""
-              }><span>${draft.conference.posterUrl ? (/^none$/i.test(draft.conference.posterUrl) ? "Hidden" : "") : "Built-in poster"}</span></div>
+              }><span>${draft.conference.posterUrl ? (/^none$/i.test(draft.conference.posterUrl) ? "Hidden" : "") : "No poster"}</span></div>
               <div class="guide">
-                ${text(`conference.posterUrl`, "Main poster (home page)", { placeholder: "Empty = built-in poster. Type none to hide it.", wide: true })}
+                ${text(`conference.posterUrl`, "Main poster (home page)", { placeholder: "https://... (or upload). Empty = no poster.", wide: true })}
                 <label class="btn btn--ghost btn--sm upload${TM.data.live ? "" : " is-disabled"}" title="${
                   TM.data.live ? "Upload a poster. It is made smaller automatically." : "Uploading needs the live database. Paste a link instead."
                 }">
@@ -495,9 +495,9 @@
             <div class="ebg ebg--poster">
               <div class="ebg__preview" data-poster-preview="${i}"${
                 /^https?:\/\//i.test(c.posterUrl || "") ? ` style="background-image:${esc(cssUrl(c.posterUrl))}"` : ""
-              }><span>${c.posterUrl ? (/^none$/i.test(c.posterUrl) ? "Hidden" : "") : "Built-in poster"}</span></div>
+              }><span>${c.posterUrl ? (/^none$/i.test(c.posterUrl) ? "Hidden" : "") : "No poster"}</span></div>
               <div class="guide">
-                ${text(`committees.${i}.posterUrl`, "Poster (afiş)", { placeholder: "Empty = built-in poster. Type none to hide it.", wide: true })}
+                ${text(`committees.${i}.posterUrl`, "Poster (afiş)", { placeholder: "https://... (or upload). Empty = no poster.", wide: true })}
                 <label class="btn btn--ghost btn--sm upload${TM.data.live ? "" : " is-disabled"}" title="${
                   TM.data.live ? "Upload a poster. It is made smaller automatically." : "Uploading needs the live database. Paste a link instead."
                 }">
@@ -696,7 +696,7 @@
       const v = e.target.value.trim();
       const ok = /^https?:\/\//i.test(v);
       box.style.backgroundImage = ok ? cssUrl(v) : "";
-      box.querySelector("span").textContent = ok ? "" : /^none$/i.test(v) ? "Hidden" : "Built-in poster";
+      box.querySelector("span").textContent = ok ? "" : /^none$/i.test(v) ? "Hidden" : "No poster";
       return;
     }
     const bgMatch = path.match(/^committees\.(\d+)\.bgUrl$/);

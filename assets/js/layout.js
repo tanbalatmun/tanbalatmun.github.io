@@ -285,8 +285,9 @@
   };
 
   // ---- posters ----
-  // Posters ship with the site. A link set in /admin replaces one; "none" hides it.
-  const POSTERS = { main: "assets/img/posters/main.jpg", unodc: "assets/img/posters/unodc.jpg", unoosa: "assets/img/posters/unoosa.jpg", hcc: "assets/img/posters/hcc.jpg" };
+  // Posters are set in /admin (link or upload). Built-in ones can be listed here as id: "path";
+  // "none" in /admin hides one.
+  const POSTERS = {};
   TM.posterFor = function (id, url) {
     if (/^none$/i.test(String(url || "").trim())) return "";
     return TM.safeUrl(url) || (Object.hasOwn(POSTERS, id) ? POSTERS[id] : "");
