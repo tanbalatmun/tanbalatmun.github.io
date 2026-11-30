@@ -85,11 +85,6 @@
                 ? `<a class="btn btn--primary" href="${esc(guide)}" target="_blank" rel="noopener">${DOWNLOAD}${t("committees.guide")}</a>`
                 : `<button class="btn btn--ghost" disabled>${t("committees.guideSoon")}</button>`
             }
-            ${
-              content.conference.applicationsOpen
-                ? `<a class="btn btn--ghost" href="apply.html?first=${encodeURIComponent(cm.code)}">${t("committee.apply")}</a>`
-                : ""
-            }
           </aside>
         </div>
       </section>

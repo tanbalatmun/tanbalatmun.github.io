@@ -51,6 +51,7 @@
 
         <div class="form-section">
           <h3><span class="step">2</span><span data-i18n="apply.section.committees"></span></h3>
+          <p class="choices-note" data-i18n="apply.choices.note"></p>
           <div class="grid-3">${choiceSelects}</div>
           <p class="form-error" id="choicesError" hidden></p>
         </div>
@@ -81,6 +82,11 @@
             </div>
             <span class="field__error"></span>
           </div>
+        </div>
+
+        <div class="school" data-field="school">
+          <label class="school__check"><input type="checkbox" id="school" required><span data-i18n="apply.school.check"></span></label>
+          <span class="field__error" role="alert"></span>
         </div>
 
         <!-- spam trap: real people never see or fill this -->
@@ -307,6 +313,8 @@
     const words = countWords(v.motivation);
     if (words < MIN_WORDS || words > MAX_WORDS) fail("motivation", "apply.error.words");
 
+    if (!document.getElementById("school").checked) fail("school", "apply.error.school");
+
     return ok ? { v, choices, exp } : null;
   }
 
@@ -349,6 +357,7 @@
     const form = document.getElementById("applyForm");
     form.querySelectorAll("select.choice").forEach((s) => s.addEventListener("change", syncChoices));
     form.motivation.addEventListener("input", updateWordCount);
+    document.getElementById("school").addEventListener("change", () => setError("school", null));
     document.getElementById("addExp").addEventListener("click", addExperience);
     document.getElementById("noExp").addEventListener("change", syncNoExp);
     document.getElementById("expList").addEventListener("click", (e) => {

@@ -1286,3 +1286,12 @@ a.sponsor:hover { transform: translateY(-3px); box-shadow: 0 16px 40px -14px rgb
 
 /* keep the decorative orbit from widening the page on phones */
 .hero { overflow-x: clip; }
+
+/* application form: school confirmation + placement note */
+.school { margin-top: 28px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(0, 0, 5, 0.35); }
+.school__check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; font-weight: 500; }
+.school__check input { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: #cc4a00; }
+.school .field__error { display: block; margin-top: 10px; }
+.school .field__error:empty { display: none; }
+.school.has-error { border-color: var(--danger); }
+.choices-note { margin: -6px 0 18px; padding: 12px 16px; border-left: 3px solid #ff5a00; border-radius: 0 10px 10px 0; background: rgba(255, 138, 61, 0.08); color: #dfe5ff; font-size: 0.9rem; }
