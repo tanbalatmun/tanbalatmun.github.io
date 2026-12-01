@@ -49,12 +49,13 @@
   const cssUrl = (u) => `url("${String(u).trim().replace(/["\\\n\r]/g, (ch) => encodeURIComponent(ch))}")`;
   const expList = (a) => (Array.isArray(a.experience) ? a.experience : []);
   // Scale an image down to fit maxW x maxH and save it as JPEG. Keeps the original if that isn't smaller.
-  async function shrinkImage(file, maxW, maxH) {
+  const MAX_UPLOAD = 25 * 1024 * 1024;
+  async function shrinkImage(file, maxW, maxH, quality = 0.86) {
     const url = URL.createObjectURL(file);
     try {
       const img = new Image();
       img.src = url;
-      await img.decode().catch(() => { throw new Error("this file could not be read as an image"); });
+      await img.decode().catch(() => { throw new Error(file.name + " could not be read. iPhone HEIC photos must be saved as JPG first"); });
       const k = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
@@ -64,7 +65,7 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.86));
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", quality));
       if (!blob || blob.size >= file.size) return file;
       return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
     } finally {
@@ -162,7 +163,7 @@
   );
 
   window.addEventListener("beforeunload", (e) => {
-    if (dirty) { e.preventDefault(); e.returnValue = ""; }
+    if (dirty || tray.length) { e.preventDefault(); e.returnValue = ""; }
   });
 
   // =====================================================
@@ -402,6 +403,255 @@
     </section>`;
   }
 
+  // ---------- dropping photos ----------
+  let dropReport = "";
+  let bulkBusy = false;
+
+  // "Göksu Ilgın AYDIN (2).jpg" -> ["goksu","ilgin","aydin","2"]
+  const words = (s) =>
+    String(s || "").toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9]+/).filter(Boolean);
+
+  // The one person whose full name is in the file name ("" if nobody or several people fit).
+  function nameFromFile(fileName) {
+    const f = words(String(fileName).replace(/\.[^.]+$/, ""));
+    const hits = [...new Set(draft.team.map((m) => m.name.trim()).filter(Boolean))]
+      .map((n) => ({ n, w: words(n) }))
+      .filter(({ w }) => w.length > 1 && w.every((x) => f.includes(x)));
+    const most = Math.max(0, ...hits.map((h) => h.w.length));
+    const best = hits.filter((h) => h.w.length === most);
+    return best.length === 1 ? best[0].n : "";
+  }
+
+  // Photos wait here (in this browser tab only) until a person is picked for each.
+  let tray = []; // { id, file, url, name, query, error }
+  let traySeq = 0;
+
+  function bulkPhotos(files) {
+    const problems = [];
+    let added = 0;
+    for (const file of files) {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) problems.push(`${file.name}: not a JPG, PNG or WebP photo (save iPhone HEIC photos as JPG)`);
+      else if (file.size > MAX_UPLOAD) problems.push(`${file.name}: larger than 25 MB`);
+      else if (tray.some((t) => t.file.name === file.name && t.file.size === file.size && t.file.lastModified === file.lastModified)) problems.push(`${file.name}: already in the list`);
+      else {
+        const name = nameFromFile(file.name);
+        tray.push({ id: ++traySeq, file, url: URL.createObjectURL(file), name: name && !tray.some((t) => t.name === name) ? name : "", query: "", error: "" });
+        added++;
+      }
+    }
+    dropReport = problems.length ? `<p><b>Not added:</b></p><ul>${problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    renderTray();
+    if (added) {
+      toast(`${added} photo${added > 1 ? "s" : ""} waiting. Pick who each one is`);
+      focusNextEmpty();
+    } else toast("No photos were added", "error");
+  }
+
+  function people() {
+    const seen = new Map();
+    draft.team.forEach((m) => {
+      const n = m.name.trim();
+      if (!n) return;
+      if (!seen.has(n)) seen.set(n, { name: n, roles: [], has: false });
+      const e = seen.get(n);
+      if (m.role) e.roles.push(m.role + (m.committee && m.group === "boards" ? " · " + m.committee : ""));
+      if (m.photoUrl) e.has = true;
+    });
+    return [...seen.values()];
+  }
+
+  // People whose words start with every typed word; those without a photo first.
+  function searchPeople(query, t) {
+    const q = words(query);
+    return people()
+      .filter((x) => !tray.some((o) => o !== t && o.name === x.name))
+      .filter((x) => { const w = words(x.name); return q.every((k) => w.some((y) => y.startsWith(k))); })
+      .sort((x, y) => x.has - y.has || x.name.localeCompare(y.name, "tr"))
+      .slice(0, 8);
+  }
+
+  function optionsHTML(t) {
+    const list = searchPeople(t.query, t);
+    return list.length
+      ? list.map((x, i) => `<button type="button" class="tray__opt${i === 0 ? " is-first" : ""}" data-tray-pick="${esc(x.name)}"><b>${esc(x.name)}</b><span>${esc(x.roles.join(", "))}${x.has ? " · has a photo" : ""}</span></button>`).join("")
+      : `<div class="tray__none">Nobody found</div>`;
+  }
+
+  function trayCard(t) {
+    const who = t.name && people().find((x) => x.name === t.name);
+    return `
+      <div class="tray__card${who ? " is-picked" : ""}" data-tray="${t.id}">
+        <img src="${esc(t.url)}" alt="">
+        <div class="tray__side">
+          <div class="tray__file" title="${esc(t.file.name)}">${esc(t.file.name)}</div>
+          ${
+            who
+              ? `<div class="tray__who"><b>${esc(who.name)}</b><span>${esc(who.roles.join(", "))}</span>${who.has ? `<em>Replaces the current photo</em>` : ""}</div>
+                 <button type="button" class="linkbtn" data-tray-change>Change</button>`
+              : `<div class="tray__search"><input type="text" data-tray-search value="${esc(t.query)}" placeholder="Search a person…" autocomplete="off" aria-label="Who is in this photo?"><div class="tray__opts" hidden></div></div>`
+          }
+          ${t.error ? `<div class="tray__error">${esc(t.error)}</div>` : ""}
+        </div>
+        <button type="button" class="iconbtn iconbtn--danger" data-tray-remove title="Remove this photo" aria-label="Remove this photo">✕</button>
+      </div>`;
+  }
+
+  function renderTray() {
+    const el = $("#photoTray");
+    if (!el) return;
+    tray.forEach((t) => { if (t.name && !draft.team.some((m) => m.name.trim() === t.name)) t.name = ""; });
+    const n = tray.filter((t) => t.name).length;
+    el.innerHTML =
+      (dropReport ? `<div class="teamdrop__report">${dropReport}</div>` : "") +
+      (tray.length
+        ? `<div class="tray__bar"><span><b>${tray.length}</b> waiting · <b>${n}</b> picked</span>
+             <span class="tray__btns"><button type="button" class="btn btn--ghost btn--sm" data-tray-clear ${bulkBusy ? "disabled" : ""}>Remove all</button>
+             <button type="button" class="btn btn--primary btn--sm" data-tray-upload ${n && !bulkBusy ? "" : "disabled"}>${bulkBusy ? "Uploading…" : `Add ${n} photo${n === 1 ? "" : "s"}`}</button></span></div>
+           <div class="tray">${tray.map(trayCard).join("")}</div>`
+        : "");
+  }
+
+  const trayOf = (el) => { const c = el.closest("[data-tray]"); return c && tray.find((t) => t.id === Number(c.dataset.tray)); };
+  function focusNextEmpty() { const i = $("#photoTray [data-tray-search]"); if (i) i.focus(); }
+  function dropTrayItem(t) { URL.revokeObjectURL(t.url); tray = tray.filter((x) => x !== t); }
+  function pickPerson(t, name) {
+    t.name = name;
+    t.query = "";
+    t.error = "";
+    renderTray();
+    focusNextEmpty();
+  }
+
+  async function uploadTray() {
+    if (bulkBusy) return;
+    const todo = tray.filter((t) => t.name);
+    const has = new Set(people().filter((x) => x.has).map((x) => x.name));
+    const replacing = todo.filter((t) => has.has(t.name)).map((t) => t.name);
+    if (replacing.length && !confirm(`This replaces the current photo of:\n\n${replacing.join("\n")}\n\nContinue?`)) return;
+    bulkBusy = true;
+    renderTray();
+    let done = 0;
+    for (const t of todo) {
+      toast(`Uploading ${done + 1} of ${todo.length}: ${t.name}`);
+      try {
+        const url = await TM.data.uploadPhoto(await shrinkImage(t.file, 700, 700), t.name);
+        // someone in two teams gets the photo in both
+        const rows = draft.team.filter((m) => m.name.trim() === t.name);
+        if (!rows.length) throw new Error("this person is no longer in the list");
+        rows.forEach((m) => (m.photoUrl = url));
+        dropTrayItem(t);
+        done++;
+        markDirty(true);
+      } catch (err) {
+        t.error = err.message || String(err);
+      }
+    }
+    bulkBusy = false;
+    const failed = todo.length - done;
+    renderEditor();
+    toast(`${done} photo${done === 1 ? "" : "s"} added${failed ? `, ${failed} failed (see the list)` : ""}${done ? ". Press Save to publish" : ""}`, failed ? "error" : "success");
+  }
+
+  $("#editor").addEventListener("focusin", (e) => {
+    if (e.target.dataset.traySearch === undefined) return;
+    const t = trayOf(e.target), box = e.target.nextElementSibling;
+    box.innerHTML = optionsHTML(t);
+    box.hidden = false;
+  });
+  $("#editor").addEventListener("focusout", (e) => {
+    if (e.target.dataset.traySearch === undefined) return;
+    const box = e.target.nextElementSibling;
+    if (!e.relatedTarget || !box.contains(e.relatedTarget)) box.hidden = true;
+  });
+  $("#editor").addEventListener("input", (e) => {
+    if (e.target.dataset.traySearch === undefined) return;
+    const t = trayOf(e.target), box = e.target.nextElementSibling;
+    t.query = e.target.value;
+    box.innerHTML = optionsHTML(t);
+    box.hidden = false;
+  });
+  $("#editor").addEventListener("keydown", (e) => {
+    if (e.target.dataset.traySearch === undefined) return;
+    const t = trayOf(e.target), box = e.target.nextElementSibling;
+    const opts = [...box.querySelectorAll(".tray__opt")];
+    let i = opts.findIndex((o) => o.classList.contains("is-first"));
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (opts[i] && t.query.trim()) pickPerson(t, opts[i].dataset.trayPick);
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && opts.length) {
+      e.preventDefault();
+      opts[i].classList.remove("is-first");
+      i = (i + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+      opts[i].classList.add("is-first");
+      opts[i].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Escape") box.hidden = true;
+  });
+  // mousedown keeps the search focused until the click lands
+  $("#editor").addEventListener("mousedown", (e) => { if (e.target.closest("[data-tray-pick]")) e.preventDefault(); });
+  $("#editor").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tray-pick], [data-tray-change], [data-tray-remove], [data-tray-clear], [data-tray-upload]");
+    if (!b || bulkBusy) return;
+    const t = trayOf(b), d = b.dataset;
+    if (d.trayPick !== undefined) pickPerson(t, d.trayPick);
+    else if (d.trayChange !== undefined) {
+      t.name = "";
+      renderTray();
+      const i = $(`[data-tray="${t.id}"] [data-tray-search]`);
+      if (i) i.focus();
+    } else if (d.trayRemove !== undefined) { dropTrayItem(t); renderTray(); }
+    else if (d.trayClear !== undefined) { if (confirm("Remove all waiting photos from this list?")) { tray.slice().forEach(dropTrayItem); dropReport = ""; renderTray(); } }
+    else if (d.trayUpload !== undefined) uploadTray();
+  });
+  // Ctrl+V a photo copied from WhatsApp
+  window.addEventListener("paste", (e) => {
+    const files = [...((e.clipboardData && e.clipboardData.files) || [])].filter((f) => f.type.startsWith("image/"));
+    const box = $(".teamdrop input[type=file]");
+    if (!files.length || !box || box.disabled || !box.offsetParent && $('[data-panel="content"]').hidden) return;
+    e.preventDefault();
+    bulkPhotos(files.map((f, i) => new File([f], `Pasted photo ${traySeq + i + 1}.${f.type.split("/")[1].replace("jpeg", "jpg")}`, { type: f.type, lastModified: Date.now() + i })));
+  });
+
+  // Where a dropped file would go: the bulk box, or the item under the mouse that has an upload button.
+  function dropZone(el) {
+    const bulk = el.closest(".teamdrop");
+    if (bulk) return { box: bulk, input: bulk.querySelector("input[type=file]") };
+    const box = el.closest(".emember, .ebg, .esponsor, .guide");
+    const input = box && box.querySelector("input[type=file]");
+    return input ? { box, input } : null;
+  }
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const clearDrop = () => $$(".is-drop").forEach((x) => x.classList.remove("is-drop"));
+
+  // A missed drop must never open the file and throw away unsaved work.
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const z = e.target.closest && dropZone(e.target);
+    clearDrop();
+    if (z && !z.input.disabled) z.box.classList.add("is-drop");
+    e.dataTransfer.dropEffect = z && !z.input.disabled ? "copy" : "none";
+  });
+  window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) clearDrop(); });
+  window.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    clearDrop();
+    const z = e.target.closest && dropZone(e.target);
+    if (!z) return;
+    if (z.input.disabled) return toast("Uploading needs the live database", "error");
+    const files = [...e.dataTransfer.files];
+    if (!files.length) return;
+    if (z.input.multiple) return bulkPhotos(files);
+    if (files.length > 1) return toast("Drop one file here. For many photos, use the box at the top of Team", "error");
+    const ok = z.input.accept.split(",").some((t) => t.trim() === files[0].type);
+    if (!ok) return toast(`${files[0].name} is not the right kind of file here`, "error");
+    const dt = new DataTransfer();
+    dt.items.add(files[0]);
+    z.input.files = dt.files;
+    z.input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
   function renderEditor() {
     const scroll = window.scrollY;
     const html = [];
@@ -517,6 +767,12 @@
       block(
         "Team",
         "Shown on the Team page. Board members (group Committee Board) also appear on their committee page. People without a name are hidden.",
+        `<div class="teamdrop" id="teamDrop">
+           <strong>Drop team photos here</strong>
+           <span class="muted">Drop as many as you like, or copy one in WhatsApp and press Ctrl+V here. Then pick who is in each photo.
+           You can also drop one photo straight onto a person below.</span>
+           <label class="btn btn--ghost btn--sm upload${TM.data.live ? "" : " is-disabled"}">Choose photos<input type="file" accept="image/png,image/jpeg,image/webp" multiple data-bulk-photos ${TM.data.live ? "" : "disabled"} hidden></label>
+         </div><div id="photoTray"></div>` +
         `<datalist id="roleList">${ROLE_SUGGESTIONS.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>` +
         `<datalist id="customGroupList">${[
           ...new Map(
@@ -662,6 +918,7 @@
     );
 
     $("#editor").innerHTML = html.join("");
+    renderTray();
     window.scrollTo(0, scroll);
   }
 
@@ -717,6 +974,7 @@
   });
 
   $("#editor").addEventListener("change", async (e) => {
+    if (e.target.dataset.bulkPhotos !== undefined) { const picked = [...e.target.files]; e.target.value = ""; return bulkPhotos(picked); }
     const psi = e.target.dataset.uploadPoster;
     if (psi !== undefined && e.target.files[0]) {
       const file = e.target.files[0];
@@ -737,13 +995,15 @@
     const bgi = e.target.dataset.uploadBg;
     if (bgi !== undefined && e.target.files[0]) {
       const file = e.target.files[0];
-      if (file.size > 8 * 1024 * 1024) return toast("Image is larger than 8 MB", "error");
+      if (file.size > MAX_UPLOAD) return toast("Image is larger than 25 MB", "error");
+      const committee = draft.committees[bgi];
       toast("Uploading " + file.name + "...");
       try {
-        draft.committees[bgi].bgUrl = await TM.data.uploadFile("sponsor-logos", file, "committee-" + (draft.committees[bgi].code || "bg"));
+        const small = await shrinkImage(file, 1920, 1400, 0.78);
+        committee.bgUrl = await TM.data.uploadFile("sponsor-logos", small, "committee-" + (committee.code || "bg"));
         markDirty(true);
         renderEditor();
-        toast("Uploaded. Press Save to publish", "success");
+        toast(`Uploaded (${Math.max(1, Math.round(small.size / 1024))} KB). Press Save to publish`, "success");
       } catch (err) {
         toast("Upload failed: " + (err.message || err), "error");
       }
@@ -752,13 +1012,15 @@
     const pi = e.target.dataset.uploadPhoto;
     if (pi !== undefined && e.target.files[0]) {
       const file = e.target.files[0];
-      if (file.size > 5 * 1024 * 1024) return toast("Photo is larger than 5 MB", "error");
+      if (file.size > MAX_UPLOAD) return toast("Photo is larger than 25 MB", "error");
+      const member = draft.team[pi];
       toast("Uploading " + file.name + "...");
       try {
-        draft.team[pi].photoUrl = await TM.data.uploadPhoto(file, draft.team[pi].name || "member");
+        const small = await shrinkImage(file, 700, 700);
+        member.photoUrl = await TM.data.uploadPhoto(small, member.name || "member");
         markDirty(true);
         renderEditor();
-        toast("Uploaded. Press Save to publish", "success");
+        toast(`Photo of ${member.name || "new member"} uploaded (${Math.max(1, Math.round(small.size / 1024))} KB). Press Save to publish`, "success");
       } catch (err) {
         toast("Upload failed: " + (err.message || err), "error");
       }
@@ -902,6 +1164,7 @@
       await TM.data.saveContent(draft);
       content = clone(draft);
       markDirty(false);
+      if (dropReport) { dropReport = ""; renderTray(); }
       fillCommitteeFilter();
       renderStats();
       toast("Saved — the website is updated", "success");
@@ -915,6 +1178,7 @@
   $("#resetBtn").addEventListener("click", () => {
     if (dirty && !confirm("Discard all unsaved changes?")) return;
     draft = clone(content);
+    dropReport = "";
     markDirty(false);
     renderEditor();
   });
