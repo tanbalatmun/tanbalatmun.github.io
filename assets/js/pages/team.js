@@ -44,6 +44,24 @@
       }
     });
 
+    // Crisis members belong to a committee, but are listed in the Crisis Team section too.
+    const order = content.committees.map((c) => c.code);
+    const place = (m) => { const i = order.indexOf(m.committee); return i === -1 ? order.length : i; };
+    const crisis = team
+      .filter((m) => m.group === "boards" && /^crisis/i.test(String(m.role || "").trim()))
+      .sort((x, y) => place(x) - place(y));
+    if (crisis.length) {
+      let section = sections.find((x) => x.g === "custom" && /^crisis/i.test(x.title));
+      if (!section) {
+        section = { g: "custom", title: "Crisis Team", members: [] };
+        sections.splice(sections.findIndex((x) => x.g === "organization") + 1, 0, section);
+      }
+      const already = new Set(section.members.map((m) => m.name.trim()));
+      section.members = section.members.concat(
+        crisis.filter((m) => !already.has(m.name.trim())).map((m) => ({ ...m, role: m.committee ? `${m.role} · ${m.committee}` : m.role }))
+      );
+    }
+
     root.innerHTML = sections.map(({ g, title, members }) => {
       if (!members.length) return "";
 
