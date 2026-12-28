@@ -67,6 +67,9 @@ window.TM_DEFAULT_CONTENT = {
   // tier: "main" | "gold" | "silver" | "partner"
   sponsors: [],
 
+  // The Corridor (delegates' message page). Hidden from the menu while enabled is false.
+  corridor: { enabled: false, approveFirst: false, openFrom: "", openTo: "" },
+
   // group: "secretariat" | "academic" | "boards" | "organization" | "advisors" | "custom"
   // groupName: the heading for a "custom" group (e.g. "Press Team")
   // committee: committee code (only for board members, e.g. "UNOOSA")

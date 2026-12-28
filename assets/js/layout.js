@@ -45,8 +45,10 @@
     { href: "committees.html", key: "nav.committees", id: "committees" },
     { href: "details.html", key: "nav.details", id: "details" },
     { href: "team.html", key: "nav.team", id: "team" },
+    { href: "corridor.html", key: "nav.corridor", id: "corridor" },
     { href: "index.html#sponsors", key: "nav.sponsors", id: "sponsors" },
   ];
+  const pagesFor = (content) => PAGES.filter((p) => p.id !== "corridor" || (content.corridor && content.corridor.enabled));
 
   TM.committeeUrl = (cm) => `committee.html?c=${encodeURIComponent(cm.id)}`;
 
@@ -95,7 +97,7 @@
           <span></span><span></span><span></span>
         </button>
         <nav class="nav__menu" id="navMenu">
-          ${PAGES.map((p) =>
+          ${pagesFor(content).map((p) =>
             p.id === "committees"
               ? `<div class="nav__drop" id="navDrop">
                    <a href="${p.href}" class="nav__link nav__link--drop${page === "committees" || page === "committee" ? " is-active" : ""}"
@@ -160,7 +162,7 @@
         <footer class="footer">
           <div class="footer__logo">${TM.logoHTML(content, "sm")}</div>
           <nav class="footer__links">
-            ${PAGES.map((p) => `<a href="${p.href}">${TM.esc(t(p.key))}</a>`).join("")}
+            ${pagesFor(content).map((p) => `<a href="${p.href}">${TM.esc(t(p.key))}</a>`).join("")}
             <a href="apply.html">${TM.esc(t("nav.apply"))}</a>
           </nav>
           ${

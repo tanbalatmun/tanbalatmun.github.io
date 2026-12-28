@@ -177,6 +177,7 @@
       toast("Could not load applications: " + (err.message || err), "error");
       apps = [];
     }
+    await TM.allocations.start(content, apps);
     $("#appCount").textContent = apps.length;
     renderStats();
     renderApps();
@@ -308,6 +309,7 @@
 
   // ---------- export ----------
   const XLSX_CDN = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  TM.loadXlsx = loadXlsx;
   function loadXlsx() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
     return new Promise((resolve, reject) => {
@@ -906,6 +908,19 @@
           </div>`
           )
           .join("") + `<button class="btn btn--ghost btn--sm" data-action="add-day">+ Add day</button>`
+      )
+    );
+
+    html.push(
+      block(
+        "The Corridor",
+        "The delegates' message page. While it is off, it is not in the menu and its page says closed. Organizers can test it at /totalysecrethtml.",
+        `<div class="eswitch">${check("corridor.enabled", "The Corridor is open")}</div>
+         <div class="eswitch">${check("corridor.approveFirst", "An organizer must approve every post before it appears")}</div>
+         <div class="egrid" style="margin-top:14px">
+           ${text("corridor.openFrom", "Writing opens at (empty = always)", { type: "time" })}
+           ${text("corridor.openTo", "Writing closes at", { type: "time" })}
+         </div>`
       )
     );
 

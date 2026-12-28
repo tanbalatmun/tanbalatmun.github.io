@@ -36,7 +36,9 @@
       <div class="dash__brand">tan<b>MUN</b> <span>Organizer Panel</span></div>
       <nav class="dash__tabs" role="tablist">
         <button role="tab" data-tab="applications" class="is-active">Applications <span class="pill" id="appCount">0</span></button>
+        <button role="tab" data-tab="allocations">Allocations <span class="pill" id="allocCount">0</span></button>
         <button role="tab" data-tab="content">Website Content</button>
+        <button role="tab" data-tab="corridor">The Corridor <span class="pill" id="corridorCount">0</span></button>
       </nav>
       <div class="dash__actions">
         <span class="mode" id="modeBadge"></span>
@@ -66,6 +68,14 @@
         <div class="apps" id="appsTable"></div>
       </section>
 
+      <!-- Allocations and the allocation email -->
+      <section data-panel="allocations" hidden>
+        <div class="toolbar"><div class="tabs" id="allocTabs"></div><span class="toolbar__spacer"></span>
+          <select id="allocFilter" aria-label="Filter by committee"></select>
+          <input type="search" id="allocSearch" placeholder="Search name, email, ID…" aria-label="Search delegates"></div>
+        <div id="allocBody"></div>
+      </section>
+
       <!-- Content editor -->
       <section data-panel="content" hidden>
         <div class="editor-bar">
@@ -77,15 +87,33 @@
         </div>
         <div id="editor"></div>
       </section>
+
+      <!-- The Corridor -->
+      <section data-panel="corridor" hidden>
+        <p class="muted">Reported posts are hidden until you decide. Names are only shown here. Switch The Corridor on or off in <b>Website Content</b>.</p>
+        <div class="toolbar"><div class="tabs" id="corridorTabs"></div><span class="toolbar__spacer"></span>
+          <input type="search" id="corridorSearch" placeholder="Search text, name, committee…" aria-label="Search posts">
+          <button class="btn btn--ghost btn--sm" id="corridorRefresh">↻ Refresh</button></div>
+        <div id="corridorPosts"></div>
+        <section class="eblock" style="margin-top:28px">
+          <header><div><h2>Admin ID</h2><p class="muted">One extra ID for organizers to test The Corridor with. It isn't linked to a person, so only share it with people you trust. Empty = off.</p></div></header>
+          <form class="toolbar" id="adminIdForm" style="margin:0"><input type="text" id="adminId" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits" aria-label="Admin ID" style="max-width:140px">
+            <button class="btn btn--primary btn--sm">Save</button><span class="muted" id="adminIdMsg" role="status"></span></form>
+        </section>
+      </section>
     </main>
   </div>
 
+  <dialog class="maildialog" id="mailDialog"></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="../assets/js/config.js"></script>
   <script src="../assets/js/defaults.js"></script>
   <script src="../assets/js/i18n.js"></script>
   <script src="../assets/js/data.js"></script>
+  <script src="../assets/js/mail-templates.js"></script>
+  <script src="../assets/js/admin-allocations.js"></script>
   <script src="../assets/js/admin.js"></script>
+  <script src="../assets/js/admin-corridor.js"></script>
 </body>
 </html>

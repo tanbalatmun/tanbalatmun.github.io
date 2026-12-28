@@ -1,5 +1,4 @@
-/* ==========================================================
-   TanMUN — organizer panel
+/* ===================================================   TanMUN — organizer panel
    Builds on style.css tokens; calmer and denser than the public site.
    ========================================================== */
 
@@ -366,3 +365,41 @@ html:has(body.admin) { scroll-behavior: auto; }
   .tray__card > img { width: 64px; height: 84px; }
   .tray__opts { left: auto; right: 0; width: min(250px, 64vw); }
 }
+
+/* allocations and the allocation email */
+.tag--warn { border-color: #ffd166; color: #ffd166; }
+.atable .code { font: 700 1.05rem/1 var(--font-display); letter-spacing: 0.18em; }
+.ph { font: 600 0.78rem/1 var(--font-body); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: rgba(0, 0, 5, 0.4); color: var(--accent); cursor: pointer; }
+.tpl { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.tpl > * { min-width: 0; }
+@media (max-width: 800px) { .tpl { grid-template-columns: 1fr; } }
+.mailbox { padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 5, 0.5); font-size: 0.9rem; overflow-wrap: anywhere; }
+.mailbox__body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); white-space: pre-wrap; line-height: 1.6; }
+.mailbox--list { max-height: 40vh; overflow: auto; }
+.mailbox--list p { margin: 0 0 8px; }
+.mailbox__note { color: #ffd166; font-size: 0.85rem; margin: 12px 0 0; }
+.mailbox__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.maildialog { width: min(620px, calc(100% - 32px)); max-height: 88vh; overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: #02041a; color: var(--text); }
+.maildialog::backdrop { background: rgba(0, 0, 5, 0.75); }
+.maildialog h2 { margin: 0 0 14px; font-size: 1.3rem; }
+@media (max-width: 760px) { .dash__tabs { overflow-x: auto; border-radius: 16px; } .dash__tabs button { flex: 1 0 auto; padding: 10px 12px; } }
+.phs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px !important; }
+.eblock > header > .btn { align-self: flex-start; flex: none; }
+
+#allocTabs { margin: 0; }
+.mailbox .warn b { color: #ffd166; }
+.afields { display: grid; gap: 14px; }
+
+/* The Corridor review */
+#corridorPosts { display: grid; gap: 12px; }
+#corridorTabs { margin: 0; flex-wrap: wrap; }
+.cmod { padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; background: var(--card); }
+.cmod--reported { border-left-color: var(--danger); }
+.cmod--pending { border-left-color: var(--accent); }
+.cmod--live { border-left-color: var(--success); }
+.cmod__top { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.8rem; }
+.cmod__status { font-weight: 600; }
+.cmod__text { margin: 8px 0; font-size: 1.05rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cmod__who { font-size: 0.88rem; }
+.cmod__reports { margin-top: 6px; color: var(--danger); font-size: 0.85rem; }
+.cmod__btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

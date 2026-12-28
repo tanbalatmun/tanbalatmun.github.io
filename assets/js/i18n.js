@@ -12,6 +12,7 @@
       "nav.apply": "Apply Now",
       "nav.sponsors": "Sponsors",
       "nav.team": "Team",
+      "nav.corridor": "The Corridor",
       "team.eyebrow": "Our team",
       "team.title": "Meet the team",
       "team.lead": "The students and advisors working behind the scenes to make TanMUN happen.",
